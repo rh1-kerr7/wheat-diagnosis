@@ -1,0 +1,221 @@
+import { diseases } from "./diseases.js";
+
+const byId = id => document.getElementById(id);
+document.querySelectorAll("dialog").forEach(dialog => {
+  const close = byId("close").content.firstElementChild.cloneNode(true);
+  close.onclick = () => dialog.close();
+  dialog.append(close);
+  dialog.addEventListener("click", e => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+  });
+});
+document.querySelectorAll("[data-open]").forEach(button => {
+  button.setAttribute("aria-haspopup", "dialog");
+  button.onclick = () => byId(button.dataset.open).showModal();
+});
+
+byId("atlasLink").onclick = () => {
+  byId("atlasTitle").focus({preventScroll:true});
+  byId("atlasTitle").scrollIntoView({block:"center", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+
+};
+const specimens = [
+  ["yellow_rust","黄斑成条"],
+  ["brown_rust","橙褐色圆斑"],
+  ["mildew","白色粉层"],
+  ["septoria","黄褐色病斑"]
+];
+let current = 0;
+function describe(index) {
+  current = (index + specimens.length) % specimens.length;
+  const item = diseases[specimens[current][0]];
+  byId("specimenTitle").textContent = item.zh;
+  byId("latin").textContent = item.pathogen;
+  byId("sign").textContent = item.tip;
+  byId("care").textContent = item.prevention;
+  document.querySelector(".detail-head .sample").style.setProperty("--position", current * 100 / 3 + "%");
+}
+specimens.forEach(([key, sign], i) => {
+  const button = document.createElement("button");
+  button.innerHTML = '<span class="sample" aria-hidden="true"></span><span><b></b><small></small></span>';
+  button.querySelector("b").textContent = diseases[key].zh;
+  button.querySelector("b").append(byId("next").querySelector("svg").cloneNode(true));
+  button.querySelector("small").textContent = sign;
+  button.style.setProperty("--position", i * 100 / 3 + "%");
+  button.setAttribute("aria-haspopup", "dialog");
+  button.onclick = () => {
+    describe(i);
+    byId("specimen").showModal();
+  };
+  document.querySelector(".specimens").append(button);
+});
+byId("specimenTitle").setAttribute("aria-live", "polite");
+byId("next").onclick = () => describe(current + 1);
+byId("prev").onclick = () => describe(current - 1);
+
+// Map the lens to the same point of the cover-cropped 4:3 field at every size.
+const field = document.querySelector(".field");
+const scope = byId("scope");
+const lens = byId("lens");
+const glass = lens.querySelector(".glass");
+const zoom = byId("zoom");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let drawLens;
+let x, y, magnification = 2, drag, frame;
+const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
+function paint() {
+  frame = null;
+  const r = scope.getBoundingClientRect(), f = field.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const radius = lens.offsetWidth / 2;
+
+  const w = Math.max(f.width, f.height * 4 / 3), h = w * .75;
+  const position = getComputedStyle(field);
+  const left = (f.width - w) * parseFloat(position.backgroundPositionX) / 100;
+  const top = (f.height - h) * parseFloat(position.backgroundPositionY) / 100;
+  const start = f.left + left + w * (f.left ? .545 : .53) - r.left;
+  const cx = clamp(x == null ? start : x * r.width, radius + 2, r.width - radius - 14);
+  const cy = clamp(y == null ? r.height * .46 : y * r.height, radius + 2, r.height - radius - 24);
+  const sx = r.left + cx - f.left - left;
+  const sy = r.top + cy - f.top - top;
+  const size = scale => w * scale + "px " + h * scale + "px";
+  const offset = scale => (radius - sx * scale) + "px " + (radius - sy * scale) + "px";
+  lens.style.left = cx + "px";
+  lens.style.top = cy + "px";
+  glass.style.backgroundSize = size(magnification);
+  glass.style.backgroundPosition = offset(magnification);
+  const edge = 1 + (magnification - 1) * .55;
+  glass.style.setProperty("--rim-size", size(edge));
+  glass.style.setProperty("--rim-position", offset(edge));
+  const angle = (cx / r.width - .45) * 48 + (cy / r.height - .46) * 32;
+  glass.style.setProperty("--angle", reduceMotion.matches ? "0deg" : angle + "deg");
+  drawLens?.(sx / w, sy / h, radius / w, radius / h, radius, magnification,
+    reduceMotion.matches ? 0 : angle * Math.PI / 180);
+}
+function schedule() {
+  if (!frame) frame = requestAnimationFrame(paint);
+}
+const observer = new ResizeObserver(schedule);
+[field,scope,lens].forEach(el => observer.observe(el));
+lens.onpointerdown = e => {
+  if (e.target === zoom || e.button !== 0 || !e.isPrimary) return;
+  const box = lens.getBoundingClientRect();
+  drag = {dx:e.clientX - box.left - box.width/2, dy:e.clientY - box.top - box.height/2};
+  lens.setPointerCapture(e.pointerId);
+};
+lens.onpointermove = e => {
+  if (!drag || !lens.hasPointerCapture(e.pointerId)) return;
+  const r = scope.getBoundingClientRect();
+  x = clamp((e.clientX - r.left - drag.dx)/r.width,0,1);
+  y = clamp((e.clientY - r.top - drag.dy)/r.height,0,1);
+  schedule();
+};
+lens.onlostpointercapture = () => { drag = null; };
+zoom.title = "点击切换倍率，拖动或用方向键移动放大镜";
+zoom.onclick = () => {
+  magnification = magnification === 2 ? 3 : magnification === 3 ? 1.5 : 2;
+  zoom.textContent = magnification.toFixed(1) + "×";
+  zoom.setAttribute("aria-label", "当前放大 " + magnification + " 倍，点击切换，方向键移动放大镜");
+  schedule();
+};
+zoom.onkeydown = e => {
+  const delta = {ArrowUp:[0,-18], ArrowDown:[0,18], ArrowLeft:[-18,0], ArrowRight:[18,0]}[e.key];
+  if (!delta) return;
+  e.preventDefault();
+  x = (lens.offsetLeft + delta[0]) / scope.clientWidth;
+  y = (lens.offsetTop + delta[1]) / scope.clientHeight;
+  schedule();
+};
+paint();
+
+// Optical layer only. It samples the public field photo, never a selected file.
+// The CSS lens underneath remains usable without WebGL or on context loss.
+async function prepareLens() {
+  const photo = new Image();
+  photo.src = new URL("./wheat.webp", import.meta.url).href;
+  await photo.decode();
+  const surface = document.createElement("canvas");
+  surface.setAttribute("aria-hidden", "true");
+  const gl = surface.getContext("webgl2", {alpha:false, antialias:false, depth:false});
+  if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < photo.width) return;
+  const program = gl.createProgram();
+  function shader(type, source) {
+    const item = gl.createShader(type);
+    gl.shaderSource(item, source);
+    gl.compileShader(item);
+    gl.attachShader(program, item);
+    gl.deleteShader(item);
+  }
+  shader(gl.VERTEX_SHADER, `#version 300 es
+    out vec2 point;
+    void main() {
+      vec2 v = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.);
+      gl_Position = vec4(v, 0., 1.);
+      point = vec2(v.x, -v.y);
+    }`);
+  shader(gl.FRAGMENT_SHADER, `#version 300 es
+    precision highp float;
+    in vec2 point;
+    uniform sampler2D fieldPhoto;
+    uniform vec4 spot;
+    uniform float zoom, tilt;
+    out vec4 color;
+    void main() {
+      float r = min(length(point), 1.);
+      vec2 dir = point / max(r, .001);
+      // A shallow convex center rolls into a steeper, dispersive glass edge.
+      float rim = smoothstep(.83, 1., r);
+      float radial = r / zoom * (1. + .24 * r*r*r*r);
+      radial += (.94 - radial) * rim - .15 * sin(3.14159 * rim);
+      vec2 ray = dir * spot.zw;
+      vec2 uv = spot.xy + ray * radial;
+      vec2 fringe = ray * (.003 * r*r + .014 * sin(rim * 3.14159));
+      vec3 rgb = vec3(texture(fieldPhoto, uv + fringe).r,
+                      texture(fieldPhoto, uv).g,
+                      texture(fieldPhoto, uv - fringe).b);
+      vec2 light = vec2(cos(tilt - 2.25), sin(tilt - 2.25));
+      float facing = dot(dir, light);
+      float shine = pow(abs(facing), 9.) * smoothstep(.92, .99, r);
+      float arc = exp(-pow(abs(r-.982)*70.,2.)) * (.1 + .65 * pow(abs(facing),4.));
+      float glint = smoothstep(.38, 1., dot(point, light)) * .19;
+      rgb = (rgb - .38) * 1.1 + .39;
+      rgb *= 1. - .32 * sin(rim * 3.14159);
+      color = vec4(rgb + vec3(.96,1.,.97) * (glint + shine*.44 + arc), 1.);
+    }`);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  gl.useProgram(program);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, photo);
+  if (gl.getError() !== gl.NO_ERROR) return;
+  const spot = gl.getUniformLocation(program, "spot");
+  const power = gl.getUniformLocation(program, "zoom");
+  const tilt = gl.getUniformLocation(program, "tilt");
+  surface.addEventListener("webglcontextlost", () => {
+    drawLens = null;
+    glass.classList.remove("refracting");
+    surface.remove();
+  });
+  drawLens = (u, v, rx, ry, radius, scale, angle) => {
+    const size = Math.round(2 * radius * Math.min(devicePixelRatio, 2));
+    if (surface.width !== size || surface.height !== size) {
+      surface.width = surface.height = size;
+      gl.viewport(0, 0, size, size);
+    }
+    gl.uniform4f(spot, u, v, rx, ry);
+    gl.uniform1f(power, scale);
+    gl.uniform1f(tilt, angle);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!surface.isConnected) {
+      glass.append(surface);
+      glass.classList.add("refracting");
+    }
+  };
+  schedule();
+}
+prepareLens().catch(() => { /* Keep the CSS lens on unsupported devices. */ });

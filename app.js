@@ -1,3 +1,4 @@
+import "./field.js";
 const MAX_FILE_BYTES = 12 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -51,7 +52,7 @@ const elements = {
 let selectedFile = null;
 let previewUrl = "";
 let gradcamUrl = "";
-let currentView = "original";
+
 let worker = null;
 let analysisTimeout = null;
 let pixels;
@@ -72,7 +73,7 @@ function formatPercent(value) {
 function showError(message) {
   elements.error.textContent = message;
   elements.error.classList.add("show");
-  elements.error.scrollIntoView({ behavior: "smooth", block: "center" });
+  elements.error.scrollIntoView({ behavior: "instant", block: "center" });
 }
 
 function clearError() {
@@ -81,6 +82,7 @@ function clearError() {
 }
 
 function setScreen(screen) {
+  document.body.dataset.screen = screen === "capture" ? (selectedFile ? "preview" : "home") : screen;
   elements.captureShell.hidden = screen !== "capture";
   elements.loadingShell.classList.toggle("show", screen === "loading");
   elements.resultShell.classList.toggle("show", screen === "result");
@@ -95,7 +97,10 @@ function clearObjectUrls() {
 function resetDiagnosis() {
   clearError();
   clearObjectUrls();
+  selection++;
   selectedFile = null;
+  document.getElementById("baseImage").removeAttribute("src");
+  document.getElementById("loadingImage").removeAttribute("src");
   elements.cameraInput.value = "";
   elements.fileInput.value = "";
   elements.previewImage.removeAttribute("src");
@@ -103,7 +108,8 @@ function resetDiagnosis() {
   elements.capturePreview.classList.remove("show");
   elements.captureEmpty.classList.remove("hidden");
   setScreen("capture");
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  (elements.cameraButton.offsetWidth ? elements.cameraButton : elements.fileButton).focus({preventScroll:true});
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 function validateFile(file) {
@@ -113,43 +119,77 @@ function validateFile(file) {
   return "";
 }
 
-function selectFile(file) {
+let selection = 0;
+async function selectFile(file) {
+  if (!file || analysisTimeout) return;
+  const request = ++selection;
   clearError();
-  const validationMessage = validateFile(file);
-  if (validationMessage) {
-    showError(validationMessage);
-    return;
+  const problem = validateFile(file);
+  if (problem) return showError(problem);
+  const url = URL.createObjectURL(file);
+  const candidate = new Image();
+  candidate.src = url;
+  try {
+    await candidate.decode();
+    if (request !== selection || analysisTimeout) return;
+    const {naturalWidth: w, naturalHeight: h} = candidate;
+    if (w*h > 25000000) return showError("照片超过 2500 万像素，请缩小后重试。");
+    if (Math.max(w,h) > 16384) return showError("图片边长超过 16384 像素，请先裁剪。");
+    clearObjectUrls();
+    selectedFile = file;
+    previewUrl = url;
+    elements.previewImage.src = url;
+    elements.fileName.textContent = file.name || "相机照片";
+    elements.fileMeta.textContent = w + " × " + h + " 像素 · " + formatBytes(file.size);
+    elements.captureEmpty.classList.add("hidden");
+    elements.capturePreview.classList.add("show");
+    setScreen("capture");
+    document.getElementById("previewTitle").focus({preventScroll:true});
+    window.scrollTo(0,0);
+  } catch {
+    if (request === selection) showError("无法读取这张照片，请换一张 JPG、PNG 或 WebP 图片。");
+  } finally {
+    if (previewUrl !== url) URL.revokeObjectURL(url);
   }
-
-  clearObjectUrls();
-  selectedFile = file;
-  previewUrl = URL.createObjectURL(file);
-  elements.previewImage.src = previewUrl;
-  elements.fileName.textContent = file.name || "相机照片";
-  elements.fileMeta.textContent = `${formatBytes(file.size)} · ${file.type || "图片"}`;
-  elements.captureEmpty.classList.add("hidden");
-  elements.capturePreview.classList.add("show");
 }
 
+const comparison = document.getElementById("comparison");
+function moveBoundary() {
+  const boundary = comparison.value + "%";
+  document.getElementById("frame").style.setProperty("--boundary", boundary);
+  elements.resultImage.style.clipPath = "inset(0 0 0 " + boundary + ")";
+  comparison.setAttribute("aria-valuetext", "左侧原图 " + boundary);
+}
+comparison.addEventListener("input", moveBoundary);
+
 function setMediaView(view) {
-  currentView = view;
-  const showingOriginal = view === "original";
-  elements.originalTab.setAttribute("aria-pressed", String(showingOriginal));
-  elements.gradcamTab.setAttribute("aria-pressed", String(!showingOriginal));
-  elements.resultImage.src = showingOriginal ? previewUrl : gradcamUrl;
-  elements.resultImage.alt = showingOriginal
-    ? "本次诊断的原始叶片照片"
-    : "AI 关注区域热力图，暖色表示模型更关注的位置";
-  elements.mediaLegend.classList.toggle("show", !showingOriginal);
+  const original = view === "original";
+  const compare = view === "compare";
+  elements.originalTab.setAttribute("aria-pressed", String(original));
+  elements.gradcamTab.setAttribute("aria-pressed", String(view === "gradcam"));
+  document.getElementById("compareTab").setAttribute("aria-pressed", String(compare));
+  elements.resultImage.src = original ? previewUrl : gradcamUrl;
+  elements.resultImage.alt = original ? "原始叶片照片" : "模型对首选类别的关注图";
+  document.getElementById("split").hidden = !compare;
+  if (compare) moveBoundary();
+  else elements.resultImage.style.clipPath = "";
+  elements.mediaLegend.textContent = !gradcamUrl ? "本次没有可展示的关注信号。" :
+    original ? "切换到关注区域，查看模型在原图中的关注位置。" :
+    (compare ? "拖动分界线，左侧为原图，右侧为关注图。" : "") +
+    "暖色表示原图视角下对首选类别的关注，不代表病斑边界或严重程度。";
+}
+
+function needsReview(data) {
+  return data.low_confidence || data.image.quality_warnings.length > 0;
 }
 
 function setResultState(data) {
   elements.resultState.className = "result-state";
 
-  if (data.low_confidence) {
+  if (needsReview(data)) {
     elements.resultState.textContent = "结果不确定，建议复核";
     elements.resultState.classList.add("error");
-    elements.resultTitle.textContent = `疑似${data.display_name}`;
+    elements.resultTitle.textContent = ["healthy","not_wheat"].includes(data.class_key) ? "请重新拍摄" : "疑似" + data.display_name;
     elements.actionTitle.textContent = "先重新拍摄";
     elements.actionCopy.textContent = "换一片叶片，在自然光下对焦病斑后再次诊断。不要仅依据这次结果用药。";
     return;
@@ -165,7 +205,7 @@ function setResultState(data) {
   }
 
   if (data.class_key === "healthy") {
-    elements.resultState.textContent = "未发现已知病害特征";
+    elements.resultState.textContent = "未见这四种病害的明显特征";
     elements.resultState.classList.add("healthy");
     elements.resultTitle.textContent = data.display_name;
     elements.actionTitle.textContent = "保持巡查";
@@ -173,10 +213,10 @@ function setResultState(data) {
     return;
   }
 
-  elements.resultState.textContent = data.urgency === "高" ? "高风险病害特征" : "发现病害特征";
+  elements.resultState.textContent = "发现疑似病害特征";
   if (data.urgency === "高") elements.resultState.classList.add("high");
   elements.resultTitle.textContent = data.display_name;
-  elements.actionTitle.textContent = data.urgency === "高" ? "尽快核查并处理" : "核查田间发病范围";
+  elements.actionTitle.textContent = data.urgency === "高" ? "尽快核查周边植株" : "核查田间发病范围";
   elements.actionCopy.textContent = data.treatment;
 }
 
@@ -198,7 +238,12 @@ function renderProbabilities(rows) {
     score.className = "probability-score";
     score.textContent = formatPercent(row.score);
 
-    item.append(rank, name, score);
+    const track = document.createElement("span");
+    track.className = "track";
+    const bar = document.createElement("i");
+    bar.style.width = row.score * 100 + "%";
+    track.append(bar);
+    item.append(rank, name, track, score);
     elements.probabilityList.append(item);
   });
 }
@@ -215,21 +260,31 @@ function renderQuality(warnings) {
 
 function renderResult(data) {
 
-  currentView = "original";
+  const review = needsReview(data);
+  const excluded = data.class_key === "not_wheat";
+  const applicable = !excluded && data.class_key !== "healthy";
+  document.getElementById("frame").style.setProperty("--ratio", data.image.width / data.image.height);
+  document.getElementById("baseImage").src = previewUrl;
+  elements.gradcamTab.disabled = document.getElementById("compareTab").disabled = !gradcamUrl;
+  comparison.value = 50;
   setMediaView("original");
   setResultState(data);
 
   elements.scoreValue.textContent = formatPercent(data.confidence);
-  elements.resultDescription.textContent = data.description;
-  elements.preventionCopy.textContent = data.low_confidence
+  elements.resultDescription.textContent = review ? "这张照片不足以支持可靠判断，请先复核。" :
+    data.class_key === "healthy" ? "这次筛查仅覆盖四种常见小麦叶部病害，不能排除其他问题。" : data.description;
+  document.getElementById("preventionTitle").textContent = review ? "如何复核" : "日常预防";
+  document.getElementById("preventionTitle").hidden = elements.preventionCopy.hidden = excluded && !review;
+  elements.preventionCopy.textContent = review
     ? "检查叶片是否完整、画面是否对焦，并拍摄同一地块的另一片叶片。连续结果不一致时请联系当地植保人员复核。"
     : data.prevention;
   elements.imageDimensions.textContent = `${data.image.width} × ${data.image.height} 像素`;
-  elements.resultMeta.textContent = `诊断完成 · ${data.model.version} · 输入尺寸 ${data.model.input_size}`;
+  elements.resultMeta.textContent = `诊断完成 · ${data.model.version}`;
   elements.className.textContent = data.prediction;
-  elements.pathogen.textContent = data.pathogen;
-  elements.urgency.textContent = `${data.urgency}风险`;
+  elements.pathogen.textContent = review ? "待复核" : applicable ? data.pathogen : "不适用";
+  elements.urgency.textContent = review ? "待复核" : applicable ? data.urgency + "（非地块风险）" : "不适用";
   elements.modelInfo.textContent = `${data.model.version} · ${data.model.architecture}`;
+  elements.sourceCopy.hidden = review;
   elements.sourceCopy.textContent = `技术依据：${data.source}`;
   elements.disclaimerCopy.textContent = data.disclaimer;
 
@@ -237,7 +292,7 @@ function renderResult(data) {
   renderQuality(data.image.quality_warnings || []);
   setScreen("result");
   elements.resultTitle.focus({ preventScroll: true });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 // Match the two-pass antialiased bilinear resize used by the V6 PIL pipeline.
@@ -315,7 +370,8 @@ function heatmap(map) {
   const ctx = canvas.getContext("2d");
   ctx.putImageData(pixels, 0, 0);
   const max = Math.max(...map);
-  if (max > 0) {
+  if (!(max > 0)) return "";
+  {
     const mask = document.createElement("canvas");
     mask.width = mask.height = 10;
     const paint = mask.getContext("2d");
@@ -337,14 +393,23 @@ function stopAnalysis(reason) {
   analysisTimeout = null;
   elements.analyzeButton.disabled = false;
   setScreen("capture");
-  showError(reason);
+  elements.analyzeButton.focus();
+  if (reason) showError(reason);
 }
 
 async function analyze() {
   if (!selectedFile || elements.analyzeButton.disabled) return;
   clearError();
   elements.analyzeButton.disabled = true;
+  selection++;
+  document.getElementById("loadingImage").src = previewUrl;
   setScreen("loading");
+  const progress = document.getElementById("progress");
+  progress.removeAttribute("value");
+  document.getElementById("loadingTitle").focus({preventScroll:true});
+  window.scrollTo(0,0);
+  const stage = document.querySelector(".scanning");
+  stage.style.setProperty("--travel", stage.clientHeight + "px");
   elements.loadingStatus.textContent = "正在读取这张照片";
   const run = setTimeout(() => stopAnalysis("等待时间过长，请检查网络后重试。"), 240000);
   analysisTimeout = run;
@@ -363,14 +428,21 @@ async function analyze() {
       bitmap.close();
     }
     worker ??= new Worker(new URL("./inference.js", import.meta.url), {type: "module"});
-    worker.onerror = () => stopAnalysis("无法启动识别，请使用较新版本的浏览器并检查网络。");
+    worker.onerror = () => analysisTimeout === run && stopAnalysis("无法启动识别，请使用较新版本的浏览器并检查网络。");
     worker.onmessage = ({data}) => {
+      if (analysisTimeout !== run) return;
       if (data.error) return stopAnalysis(data.error);
       if (data.message) {
-        elements.loadingStatus.textContent = data.message;
+        if (elements.loadingStatus.textContent !== data.message) elements.loadingStatus.textContent = data.message;
+        if (data.value == null) progress.removeAttribute("value");
+        else {
+          progress.max = data.total;
+          progress.value = data.value;
+        }
         return;
       }
       clearTimeout(run);
+      analysisTimeout = null;
       gradcamUrl = heatmap(data.map);
       pixels = null;
       renderResult(data.result);
@@ -382,13 +454,26 @@ async function analyze() {
   }
 }
 
-elements.cameraInput.addEventListener("change", (event) => selectFile(event.target.files[0]));
-elements.fileInput.addEventListener("change", (event) => selectFile(event.target.files[0]));
+for (const input of [elements.fileInput, elements.cameraInput]) {
+  input.addEventListener("change", () => {
+    const file = input.files[0];
+    input.value = "";
+    selectFile(file);
+  });
+}
+document.getElementById("clearPhoto").onclick = resetDiagnosis;
+document.getElementById("retake").onclick = () => elements.cameraInput.click();
+document.getElementById("compareTab").onclick = () => setMediaView("compare");
+window.addEventListener("paste", event => {
+  if (document.body.dataset.screen !== "home" || document.querySelector("dialog[open]")) return;
+  const file = event.clipboardData?.files[0];
+  if (file) selectFile(file);
+});
 elements.cameraButton.addEventListener("click", () => elements.cameraInput.click());
 elements.fileButton.addEventListener("click", () => elements.fileInput.click());
 elements.analyzeButton.addEventListener("click", analyze);
 elements.cancelButton.addEventListener("click", () => {
-  stopAnalysis("分析已取消，可以更换照片或重新开始。");
+  stopAnalysis();
 });
 elements.replaceButton.addEventListener("click", () => elements.fileInput.click());
 elements.newDiagnosisButton.addEventListener("click", resetDiagnosis);
@@ -414,11 +499,12 @@ elements.dropField.addEventListener("drop", (event) => {
 });
 
 window.addEventListener("beforeunload", clearObjectUrls);
-elements.modelVersion.textContent = "· V6";
-if ("WebAssembly" in window && "Worker" in window) {
+elements.modelVersion.textContent = "V6";
+if ("WebAssembly" in window && "Worker" in window && "createImageBitmap" in window) {
   elements.serviceState.className = "service-state ready";
 } else {
   elements.serviceState.className = "service-state offline";
   elements.serviceLabel.textContent = "请更新浏览器";
+  elements.analyzeButton.textContent = "请更新浏览器后再分析";
   elements.analyzeButton.disabled = true;
 }

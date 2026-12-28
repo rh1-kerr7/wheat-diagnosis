@@ -7,7 +7,7 @@ const labels = ["BrownRust", "Healthy", "Mildew", "Septoria", "YellowRust", "not
 const keys = ["brown_rust", "healthy", "mildew", "septoria", "yellow_rust", "not_wheat"];
 const mean = [0.485, 0.456, 0.406];
 const std = [0.229, 0.224, 0.225];
-const progress = message => postMessage({ message });
+const progress = (message, value, total) => postMessage({ message, value, total });
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = {
   wasm: new URL("./vendor/ort-wasm-simd-threaded.wasm", import.meta.url).href
@@ -27,7 +27,7 @@ async function load() {
     buffer.set(value, offset);
     offset += value.byteLength;
     const percent = Math.floor(offset / buffer.length * 100);
-    if (percent > last) progress("正在载入 V6 模型 · " + percent + "%");
+    if (percent > last) progress("正在载入 V6 模型", percent, 100);
     last = percent;
   }
   if (offset !== buffer.length) throw new Error("model");
@@ -78,7 +78,7 @@ self.onmessage = async ({ data: {pixels, width, height} }) => {
     const scores = new Float32Array(6);
     let maps;
     for (let view = 0; view < 4; view++) {
-      progress("正在这台设备上分析叶片 · " + (view + 1) + " / 4");
+      progress("正在本机分析叶片 · 第 " + (view + 1) + " / 4 次", view, 4);
       const result = await session.run({leaf: input(pixels, view)});
       if (!view) maps = result.maps.data.slice();
       result.scores.data.forEach((p, i) => { scores[i] += p / 4; });

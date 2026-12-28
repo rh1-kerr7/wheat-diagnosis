@@ -3,1122 +3,194 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f6f2">
+  <meta name="theme-color" content="#103927">
   <meta name="description" content="小麦叶部病害 AI 辅助诊断工具">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%2317211c' rx='8'/%3E%3Ctext x='5' y='30' font-size='29' fill='%23fff'%3E麦%3C/text%3E%3C/svg%3E">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>麦诊 | 小麦叶部病害辅助诊断</title>
   <script src="./app.js" type="module"></script>
-  <style>
-    :root {
-      color-scheme: light;
-      --page: #f4f6f2;
-      --surface: #ffffff;
-      --surface-muted: #e8ece6;
-      --ink: #17211c;
-      --ink-soft: #4c5a51;
-      --line: #cbd3cc;
-      --line-strong: #8e9c92;
-      --green: #123f2d;
-      --green-hover: #0c3323;
-      --green-soft: #dce8df;
-      --accent: #d3a70c;
-      --accent-soft: #f5edc8;
-      --danger: #b42318;
-      --danger-soft: #fce8e6;
-      --success: #1f6b45;
-      --success-soft: #dcefe3;
-      --focus: #0b6bcb;
-      --shadow: 0 18px 50px rgba(20, 45, 31, 0.10);
-      --radius: 8px;
-      --header-height: 64px;
-    }
-
-    * { box-sizing: border-box; }
-
-    html {
-      scroll-behavior: smooth;
-      background: var(--page);
-    }
-
-    body {
-      margin: 0;
-      min-width: 320px;
-      min-height: 100dvh;
-      background: var(--page);
-      color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      font-size: 16px;
-      line-height: 1.55;
-      letter-spacing: 0;
-      text-rendering: optimizeLegibility;
-    }
-
-    button, input, summary { font: inherit; }
-    button, label, summary { -webkit-tap-highlight-color: transparent; }
-    button { letter-spacing: 0; }
-
-    ::selection {
-      color: #fff;
-      background: var(--green);
-    }
-
-    :focus-visible {
-      outline: 3px solid var(--focus);
-      outline-offset: 3px;
-    }
-
-    .skip-link {
-      position: fixed;
-      z-index: 20;
-      top: 8px;
-      left: 8px;
-      transform: translateY(-150%);
-      padding: 10px 14px;
-      border-radius: 6px;
-      background: var(--ink);
-      color: #fff;
-      font-weight: 700;
-    }
-
-    .skip-link:focus { transform: translateY(0); }
-
-    .app-header {
-      position: sticky;
-      z-index: 10;
-      top: 0;
-      height: var(--header-height);
-      border-bottom: 1px solid var(--line);
-      background: rgba(244, 246, 242, 0.96);
-      backdrop-filter: blur(12px);
-    }
-
-    .header-inner {
-      width: min(100% - 32px, 1400px);
-      height: 100%;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-    }
-
-    .brand {
-      display: flex;
-      min-width: 0;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-      display: grid;
-      flex: 0 0 auto;
-      place-items: center;
-      border-radius: 7px;
-      background: var(--green);
-      color: #fff;
-      font-size: 17px;
-      font-weight: 800;
-    }
-
-    .brand-name {
-      display: block;
-      font-size: 17px;
-      font-weight: 800;
-      line-height: 1.1;
-    }
-
-    .brand-desc {
-      display: block;
-      margin-top: 3px;
-      overflow: hidden;
-      color: var(--ink-soft);
-      font-size: 12px;
-      line-height: 1.1;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .service-state {
-      display: flex;
-      flex: 0 0 auto;
-      align-items: center;
-      gap: 8px;
-      color: var(--ink-soft);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .state-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-
-    .service-state.ready .state-dot {
-      background: var(--success);
-      box-shadow: 0 0 0 3px var(--success-soft);
-    }
-
-    .service-state.offline .state-dot {
-      background: var(--danger);
-      box-shadow: 0 0 0 3px var(--danger-soft);
-    }
-
-    .app-main {
-      width: min(100% - 32px, 1400px);
-      margin: 0 auto;
-      padding: 44px 0 56px;
-    }
-
-    .intro {
-      max-width: 760px;
-      margin-bottom: 26px;
-    }
-
-    .intro h1 {
-      max-width: 16ch;
-      margin: 0;
-      font-size: 34px;
-      font-weight: 800;
-      line-height: 1.18;
-      letter-spacing: -0.02em;
-    }
-
-    .intro p {
-      max-width: 62ch;
-      margin: 10px 0 0;
-      color: var(--ink-soft);
-      font-size: 16px;
-    }
-
-    .message {
-      display: none;
-      margin-bottom: 18px;
-      padding: 13px 15px;
-      border: 1px solid #e3a5a0;
-      border-radius: var(--radius);
-      background: var(--danger-soft);
-      color: #7a1d15;
-      font-weight: 650;
-    }
-
-    .message.show { display: block; }
-
-    .capture-shell {
-      min-height: 440px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      background: var(--surface);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-
-    .capture-empty {
-      min-height: 440px;
-      display: grid;
-      grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
-    }
-
-    .drop-field {
-      min-height: 440px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 44px;
-      border-right: 1px solid var(--line);
-      background: #eef1ed;
-      transition: background-color 180ms ease, box-shadow 180ms ease;
-    }
-
-    .drop-field.dragging {
-      background: var(--green-soft);
-      box-shadow: inset 0 0 0 3px var(--green);
-    }
-
-    .leaf-frame {
-      position: relative;
-      width: min(100%, 460px);
-      aspect-ratio: 4 / 3;
-      border: 1px solid #9eaaa1;
-      border-radius: var(--radius);
-      background: var(--surface);
-      overflow: hidden;
-    }
-
-    .leaf-frame::before,
-    .leaf-frame::after {
-      content: "";
-      position: absolute;
-      inset: 18px;
-      border: 1px solid #c3cbc5;
-      border-radius: 5px;
-    }
-
-    .leaf-frame::after {
-      inset: 50% auto auto 50%;
-      width: 44%;
-      height: 19%;
-      border: 0;
-      border-radius: 100% 0;
-      background: var(--green);
-      transform: translate(-50%, -50%) rotate(-24deg);
-      opacity: 0.88;
-    }
-
-    .frame-caption {
-      position: absolute;
-      z-index: 1;
-      right: 26px;
-      bottom: 24px;
-      left: 26px;
-      color: var(--ink-soft);
-      font-size: 13px;
-    }
-
-    .capture-actions {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding: 44px;
-    }
-
-    .capture-actions h2 {
-      margin: 0;
-      font-size: 24px;
-      line-height: 1.25;
-      letter-spacing: -0.01em;
-    }
-
-    .capture-actions > p {
-      margin: 10px 0 24px;
-      color: var(--ink-soft);
-    }
-
-    .button-stack {
-      display: grid;
-      gap: 10px;
-    }
-
-    .button {
-      min-height: 48px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 11px 18px;
-      border: 1px solid transparent;
-      border-radius: 7px;
-      cursor: pointer;
-      font-weight: 750;
-      text-align: center;
-      text-decoration: none;
-      white-space: nowrap;
-      transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
-    }
-
-    .button:active { transform: translateY(1px); }
-    .button:disabled { cursor: not-allowed; opacity: 0.54; }
-
-    .button-primary {
-      border-color: var(--green);
-      background: var(--green);
-      color: #fff;
-    }
-
-    .button-primary:hover:not(:disabled) { background: var(--green-hover); }
-
-    .button-secondary {
-      border-color: var(--line-strong);
-      background: var(--surface);
-      color: var(--ink);
-    }
-
-    .button-secondary:hover:not(:disabled) { background: var(--surface-muted); }
-
-    .button-quiet {
-      min-height: 42px;
-      border-color: transparent;
-      background: transparent;
-      color: var(--green);
-    }
-
-    .button-quiet:hover:not(:disabled) { background: var(--green-soft); }
-
-    .format-note {
-      margin: 16px 0 0;
-      color: var(--ink-soft);
-      font-size: 13px;
-    }
-
-    .capture-preview {
-      min-height: 440px;
-      display: none;
-      grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.7fr);
-    }
-
-    .capture-preview.show { display: grid; }
-    .capture-empty.hidden { display: none; }
-
-    .preview-stage {
-      min-height: 440px;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      background: #1c231f;
-    }
-
-    .preview-stage img {
-      width: 100%;
-      height: 100%;
-      max-height: 560px;
-      object-fit: contain;
-    }
-
-    .preview-panel {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding: 38px;
-    }
-
-    .preview-panel h2 {
-      margin: 0;
-      font-size: 24px;
-      line-height: 1.25;
-    }
-
-    .file-name {
-      margin: 9px 0 3px;
-      overflow-wrap: anywhere;
-      font-weight: 700;
-    }
-
-    .file-meta {
-      margin: 0 0 24px;
-      color: var(--ink-soft);
-      font-size: 14px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .capture-checks {
-      margin: 0 0 26px;
-      padding: 16px 0;
-      border-top: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-      color: var(--ink-soft);
-      font-size: 14px;
-    }
-
-    .capture-checks strong {
-      display: block;
-      margin-bottom: 6px;
-      color: var(--ink);
-    }
-
-    .loading-shell {
-      display: none;
-      min-height: 440px;
-      grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.7fr);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      background: var(--surface);
-      overflow: hidden;
-      box-shadow: var(--shadow);
-    }
-
-    .loading-shell.show { display: grid; }
-
-    .loading-image {
-      min-height: 440px;
-      background:
-        linear-gradient(100deg, #e4e8e4 28%, #f1f3f0 40%, #e4e8e4 52%);
-      background-size: 220% 100%;
-      animation: skeleton 1.5s ease-in-out infinite;
-    }
-
-    .loading-copy {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding: 38px;
-    }
-
-    .loading-copy h2 {
-      margin: 0 0 8px;
-      font-size: 24px;
-    }
-
-    .loading-copy p {
-      margin: 0;
-      color: var(--ink-soft);
-    }
-
-    .skeleton-lines {
-      margin-top: 28px;
-      display: grid;
-      gap: 11px;
-    }
-
-    .skeleton-lines span {
-      height: 12px;
-      border-radius: 3px;
-      background: var(--surface-muted);
-    }
-
-    .skeleton-lines span:nth-child(2) { width: 78%; }
-    .skeleton-lines span:nth-child(3) { width: 56%; }
-
-    .loading-copy .button {
-      align-self: flex-start;
-      margin-top: 24px;
-    }
-
-    @keyframes skeleton {
-      to { background-position-x: -220%; }
-    }
-
-    .result-shell { display: none; }
-    .result-shell.show { display: block; }
-
-    .result-toolbar {
-      min-height: 46px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 18px;
-      margin-bottom: 16px;
-    }
-
-    .result-toolbar p {
-      margin: 0;
-      color: var(--ink-soft);
-      font-size: 14px;
-    }
-
-    .result-workbench {
-      display: grid;
-      grid-template-columns: minmax(0, 1.28fr) minmax(360px, 0.72fr);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      background: var(--surface);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-
-    .result-media {
-      min-width: 0;
-      border-right: 1px solid var(--line);
-      background: #1c231f;
-    }
-
-    .media-toolbar {
-      min-height: 58px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 10px 14px;
-      border-bottom: 1px solid #3e4842;
-      color: #fff;
-    }
-
-    .media-toolbar p {
-      margin: 0;
-      color: #c8d0ca;
-      font-size: 13px;
-    }
-
-    .segment {
-      display: inline-grid;
-      grid-template-columns: 1fr 1fr;
-      padding: 3px;
-      border: 1px solid #5b655f;
-      border-radius: 7px;
-      background: #28302b;
-    }
-
-    .segment button {
-      min-height: 34px;
-      padding: 6px 12px;
-      border: 0;
-      border-radius: 5px;
-      background: transparent;
-      color: #cbd3cd;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-
-    .segment button[aria-pressed="true"] {
-      background: #fff;
-      color: var(--ink);
-    }
-
-    .result-image-stage {
-      position: relative;
-      min-height: 520px;
-      display: grid;
-      place-items: center;
-      padding: 22px;
-    }
-
-    .result-image-stage img {
-      width: 100%;
-      height: 100%;
-      max-height: 650px;
-      object-fit: contain;
-    }
-
-    .media-legend {
-      position: absolute;
-      right: 16px;
-      bottom: 16px;
-      display: none;
-      padding: 7px 10px;
-      border-radius: 6px;
-      background: rgba(16, 23, 19, 0.88);
-      color: #fff;
-      font-size: 12px;
-    }
-
-    .media-legend.show { display: block; }
-
-    .diagnosis-panel {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .diagnosis-summary {
-      padding: 34px 34px 28px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .result-state {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 18px;
-      color: var(--ink-soft);
-      font-size: 14px;
-      font-weight: 750;
-    }
-
-    .result-state::before {
-      content: "";
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-    }
-
-    .result-state.high::before,
-    .result-state.error::before { background: var(--danger); }
-    .result-state.healthy::before { background: var(--success); }
-
-    .diagnosis-summary h2 {
-      margin: 0;
-      font-size: 36px;
-      line-height: 1.12;
-      letter-spacing: -0.025em;
-    }
-
-    .diagnosis-summary h2:focus { outline: none; }
-
-    .score-line {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-      margin-top: 11px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .score-value {
-      font-size: 24px;
-      font-weight: 800;
-    }
-
-    .score-label {
-      color: var(--ink-soft);
-      font-size: 13px;
-    }
-
-    .result-description {
-      margin: 17px 0 0;
-      color: var(--ink-soft);
-    }
-
-    .action-block {
-      padding: 28px 34px;
-      background: var(--accent-soft);
-    }
-
-    .action-block h3,
-    .prevention-block h3 {
-      margin: 0 0 9px;
-      font-size: 18px;
-      line-height: 1.3;
-    }
-
-    .action-block p,
-    .prevention-block p { margin: 0; }
-
-    .prevention-block {
-      padding: 24px 34px;
-      border-top: 1px solid #e0d298;
-    }
-
-    .panel-actions {
-      display: flex;
-      gap: 10px;
-      padding: 0 34px 32px;
-      margin-top: auto;
-    }
-
-    .quality-notice {
-      display: none;
-      margin-top: 16px;
-      padding: 14px 16px;
-      border: 1px solid #d3b85d;
-      border-radius: var(--radius);
-      background: #fff9df;
-      color: #624f0f;
-    }
-
-    .quality-notice.show { display: block; }
-    .quality-notice strong { display: block; margin-bottom: 5px; }
-    .quality-notice ul { margin: 0; padding-left: 20px; }
-
-    .evidence {
-      margin-top: 22px;
-      border-top: 1px solid var(--line);
-    }
-
-    .evidence-heading {
-      margin: 28px 0 14px;
-      font-size: 22px;
-    }
-
-    .evidence-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-      gap: 16px;
-    }
-
-    details {
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      background: var(--surface);
-      overflow: hidden;
-    }
-
-    details + details { margin-top: 12px; }
-
-    summary {
-      min-height: 56px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 15px 18px;
-      cursor: pointer;
-      font-weight: 750;
-      list-style: none;
-    }
-
-    summary::-webkit-details-marker { display: none; }
-    summary::after {
-      content: "+";
-      color: var(--green);
-      font-size: 22px;
-      font-weight: 500;
-    }
-    details[open] summary::after { content: "−"; }
-    details[open] summary { border-bottom: 1px solid var(--line); }
-
-    .detail-content { padding: 18px; }
-
-    .fact-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px 22px;
-      margin: 0;
-    }
-
-    .fact-grid div { min-width: 0; }
-    .fact-grid dt {
-      margin-bottom: 4px;
-      color: var(--ink-soft);
-      font-size: 13px;
-    }
-    .fact-grid dd {
-      margin: 0;
-      overflow-wrap: anywhere;
-      font-weight: 650;
-    }
-
-    .probability-list {
-      display: grid;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .probability-row {
-      min-height: 44px;
-      display: grid;
-      grid-template-columns: 28px minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 10px;
-      border-bottom: 1px solid var(--line);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .probability-row:last-child { border-bottom: 0; }
-    .probability-rank { color: var(--ink-soft); font-size: 13px; }
-    .probability-name { min-width: 0; }
-    .probability-score { font-weight: 750; }
-
-    .source-copy,
-    .disclaimer-copy {
-      margin: 0;
-      color: var(--ink-soft);
-    }
-
-    .source-copy + .disclaimer-copy {
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
-    }
-
-    .app-footer {
-      margin-top: 36px;
-      padding-top: 18px;
-      border-top: 1px solid var(--line);
-      color: var(--ink-soft);
-      font-size: 13px;
-    }
-
-    [hidden] { display: none !important; }
-
-    @media (max-width: 980px) {
-      .app-main { padding-top: 34px; }
-
-      .capture-empty,
-      .capture-preview,
-      .loading-shell {
-        grid-template-columns: minmax(0, 1fr) 340px;
-      }
-
-      .drop-field,
-      .capture-actions { padding: 30px; }
-
-      .result-workbench {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .result-media {
-        order: 2;
-        border-top: 1px solid var(--line);
-        border-right: 0;
-      }
-
-      .diagnosis-panel { order: 1; }
-      .result-image-stage { min-height: 480px; }
-    }
-
-    @media (max-width: 720px) {
-      :root { --header-height: 58px; }
-
-      .header-inner,
-      .app-main {
-        width: min(100% - 24px, 1400px);
-      }
-
-      .brand-desc { display: none; }
-      .service-state { font-size: 12px; }
-
-      .app-main {
-        padding-top: 26px;
-        padding-bottom: calc(38px + env(safe-area-inset-bottom));
-      }
-
-      .intro { margin-bottom: 20px; }
-      .intro h1 { font-size: 28px; }
-      .intro p { font-size: 15px; }
-
-      .capture-shell,
-      .capture-empty,
-      .drop-field,
-      .capture-preview,
-      .loading-shell {
-        min-height: 0;
-      }
-
-      .capture-empty,
-      .capture-preview,
-      .loading-shell {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .drop-field {
-        min-height: 270px;
-        padding: 18px;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
-      }
-
-      .leaf-frame { width: min(100%, 360px); }
-      .capture-actions { padding: 26px 20px 24px; }
-      .capture-actions h2,
-      .preview-panel h2,
-      .loading-copy h2 { font-size: 21px; }
-
-      .preview-stage {
-        min-height: 300px;
-        padding: 14px;
-      }
-
-      .preview-stage img { max-height: 420px; }
-      .preview-panel,
-      .loading-copy { padding: 25px 20px; }
-      .loading-image { min-height: 300px; }
-
-      .result-toolbar {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 6px;
-      }
-
-      .result-workbench {
-        margin-right: -12px;
-        margin-left: -12px;
-        border-right: 0;
-        border-left: 0;
-        border-radius: 0;
-      }
-
-      .diagnosis-summary { padding: 26px 20px 22px; }
-      .diagnosis-summary h2 { font-size: 32px; }
-      .action-block,
-      .prevention-block { padding: 22px 20px; }
-      .panel-actions { padding: 0 20px 24px; }
-
-      .media-toolbar {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-
-      .result-image-stage {
-        min-height: 360px;
-        padding: 12px;
-      }
-
-      .evidence-heading { font-size: 20px; }
-      .evidence-grid { grid-template-columns: minmax(0, 1fr); }
-      .fact-grid { grid-template-columns: minmax(0, 1fr); }
-    }
-
-    @media (max-width: 430px) {
-      .brand-mark { width: 32px; height: 32px; }
-      .button { width: 100%; }
-      .panel-actions { flex-direction: column; }
-      .segment { width: 100%; }
-      .segment button { padding-inline: 8px; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after {
-        scroll-behavior: auto !important;
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-      }
-    }
-
-    @media (forced-colors: active) {
-      .state-dot,
-      .result-state::before { forced-color-adjust: none; }
-      .button { border-color: ButtonText; }
-    }
-  </style>
+  <link rel="stylesheet" href="./field.css">
+  <link rel="preload" as="image" href="./wheat.webp">
 </head>
-<body>
-  <a class="skip-link" href="#main">跳到诊断区</a>
-
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="brand" aria-label="麦诊">
-        <span class="brand-mark" aria-hidden="true">麦</span>
-        <span>
-          <span class="brand-name">麦诊</span>
-          <span class="brand-desc">小麦叶部病害辅助诊断</span>
-        </span>
-      </div>
-      <div class="service-state" id="serviceState" role="status" aria-live="polite">
-        <span class="state-dot" aria-hidden="true"></span>
-        <span class="service-label" id="serviceLabel">浏览器识别</span>
-        <span id="modelVersion"></span>
-      </div>
+<body data-screen="home">
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="camera" viewBox="0 0 24 24"><path d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-6 5 6"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 3v6q0 7-9 11-9-4-9-11V5Z"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 15V3m-6 6 6-6 6 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M2 12h20"/></symbol>
+  </svg>
+  <a class="skip" href="#main">跳到诊断区</a>
+  <header>
+    <div class="wrap nav">
+      <a href="./" class="brand" aria-label="麦诊首页">
+        <svg viewBox="0 0 40 48" aria-hidden="true" fill="currentColor">
+          <path d="M20 0Q10 10 20 19Q30 10 20 0M3 7Q1 23 18 26Q18 12 3 7M37 7Q39 23 22 26Q22 12 37 7M3 23Q3 39 18 41V47H22V41Q37 39 37 23Q24 26 20 36Q16 26 3 23"/>
+        </svg>
+        麦诊<span>MaiZhen</span>
+      </a>
+      <nav aria-label="使用帮助">
+        <button id="atlasLink">病害速查</button>
+        <button id="guideLink" data-open="guide">拍摄指南</button>
+        <button data-open="about">关于麦诊</button>
+      </nav>
+      <button id="serviceState" data-open="about"><i></i><span id="serviceLabel">本地识别</span><span id="modelVersion">V6</span></button>
     </div>
   </header>
-
-  <main class="app-main" id="main">
-    <section class="intro" aria-labelledby="pageTitle">
-      <h1 id="pageTitle">小麦叶片诊断</h1>
-      <p>拍摄一片完整叶片，获得病害筛查结果、关注区域和可追溯的田间处置参考。</p>
-    </section>
-
+  <main id="main">
     <div class="message" id="errorMessage" role="alert"></div>
-
-    <section class="capture-shell" id="captureShell" aria-labelledby="captureTitle">
-      <div class="capture-empty" id="captureEmpty">
-        <div class="drop-field" id="dropField">
-          <div class="leaf-frame" aria-hidden="true">
-            <span class="frame-caption">让叶片占据画面主体，避开手指和强反光</span>
+    <section id="captureShell">
+      <div id="captureEmpty">
+        <div id="dropField">
+          <div class="field" aria-hidden="true"></div>
+          <div class="wrap hero">
+            <div class="hero-copy">
+              <h1>小麦病害识别</h1>
+              <p>拍下一片麦叶，识别常见病害，查看防治建议。</p>
+              <div class="actions">
+                <button class="primary phone" id="cameraButton"><svg class="icon" aria-hidden="true"><use href="#camera"/></svg>拍照识别</button>
+                <button class="primary" id="fileButton"><span class="desktop"><svg class="icon" aria-hidden="true"><use href="#up"/></svg>选择叶片照片</span><span class="phone"><svg class="icon" aria-hidden="true"><use href="#photo"/></svg>从相册选择</span></button>
+                <button class="guide desktop" data-open="guide"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>拍摄指南</button>
+              </div>
+              <p class="hint desktop">也可以拖入或粘贴照片</p>
+            </div>
+            <div class="scope" id="scope" role="group" aria-label="麦田放大镜">
+              <div class="lens" id="lens">
+                <div class="glass"></div>
+                <svg aria-hidden="true" viewBox="0 0 200 200" class="dial">
+                  <circle cx="100" cy="100" r="89" stroke-dasharray=".1 5.492"/>
+                  <path d="M100 6v10m0 168v10M6 100h10m168 0h10M93 100h14m-7-7v14"/>
+                </svg>
+                <span class="drag-caption" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M2 12h20m-3-3 3 3-3 3M5 9l-3 3 3 3M12 2v20m-3-3 3 3 3-3M9 5l3-3 3 3"/></svg>拖动放大镜</span>
+                <button id="zoom" aria-label="切换放大倍数，方向键移动放大镜">2.0×</button>
+              </div>
+            </div>
+            <div class="hero-base">
+              <span><svg class="icon" aria-hidden="true"><use href="#shield"/></svg>照片仅在本机分析，不上传</span>
+              <span>JPG、PNG、WebP<span>最大 12 MB</span></span>
+            </div>
           </div>
         </div>
-        <div class="capture-actions">
-          <h2 id="captureTitle">添加叶片照片</h2>
-          <p>手机可直接拍照，桌面端可选择或拖入图片。</p>
-          <div class="button-stack">
-            <button class="button button-primary" id="cameraButton" type="button">拍摄照片</button>
-            <button class="button button-secondary" id="fileButton" type="button">从相册或电脑选择</button>
-          </div>
-          <p class="format-note">照片不上传 · JPG、PNG 或 WebP，最大 12 MB、2500 万像素</p>
-        </div>
+        <section class="wrap atlas" aria-labelledby="atlasTitle">
+          <div><h2 id="atlasTitle" tabindex="-1">病害速查</h2><p>查看典型症状</p></div>
+          <div class="specimens"></div>
+        </section>
       </div>
-
-      <div class="capture-preview" id="capturePreview">
-        <div class="preview-stage">
-          <img id="previewImage" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="待分析的小麦叶片照片">
-        </div>
-        <div class="preview-panel">
-          <h2>确认这张照片</h2>
-          <p class="file-name" id="fileName"></p>
-          <p class="file-meta" id="fileMeta"></p>
-          <div class="capture-checks">
-            <strong>分析前检查</strong>
-            请确认病斑清晰、叶片完整。照片只在此设备上分析，不上传。首次分析需下载约 49 MB，建议连接 Wi-Fi。
+      <div class="wrap workspace" id="capturePreview">
+        <div class="stage"><img id="previewImage" alt="待分析的叶片照片"></div>
+        <div class="panel">
+          <h1 tabindex="-1" id="previewTitle">确认叶片照片</h1>
+          <p id="fileName"></p><p id="fileMeta"></p>
+          <p>能看清叶脉和病斑吗？如果画面模糊或有强烈反光，建议重拍。</p>
+          <button class="primary" id="analyzeButton"><svg class="icon" aria-hidden="true"><use href="#scan"/></svg>开始分析</button>
+          <div class="alternatives">
+            <button class="phone" id="retake"><svg class="icon" aria-hidden="true"><use href="#camera"/></svg>重新拍摄</button>
+            <button id="replaceButton"><svg class="icon" aria-hidden="true"><use href="#photo"/></svg>更换照片</button>
+            <button id="clearPhoto">移除照片</button>
           </div>
-          <div class="button-stack">
-            <button class="button button-primary" id="analyzeButton" type="button">开始分析</button>
-            <button class="button button-secondary" id="replaceButton" type="button">重新选择</button>
-          </div>
+          <p class="note">首次分析约需加载 49 MB 模型和组件，建议使用 Wi-Fi。照片不会上传。</p>
         </div>
       </div>
     </section>
-
     <input id="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
     <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-
-    <section class="loading-shell" id="loadingShell" aria-labelledby="loadingTitle" aria-live="polite">
-      <div class="loading-image" aria-hidden="true"></div>
-      <div class="loading-copy">
-        <h2 id="loadingTitle">正在分析叶片</h2>
-        <p id="loadingStatus">读取图像并检查病害特征</p>
-        <div class="skeleton-lines" aria-hidden="true">
-          <span></span><span></span><span></span>
-        </div>
-        <button class="button button-secondary" id="cancelButton" type="button">取消分析</button>
+    <section class="wrap workspace" id="loadingShell">
+      <div class="stage scanning"><img id="loadingImage" alt=""></div>
+      <div class="panel">
+        <h1 tabindex="-1" id="loadingTitle">正在分析叶片</h1>
+        <p id="loadingStatus" role="status"></p>
+        <progress id="progress" aria-label="当前阶段进度"></progress>
+        <p class="note">分析在本机完成，请保持页面打开。</p>
+        <button class="outline" id="cancelButton">取消分析</button>
       </div>
     </section>
-
-    <section class="result-shell" id="resultShell" aria-labelledby="resultTitle" tabindex="-1">
+    <section class="wrap" id="resultShell">
       <div class="result-toolbar">
-        <p id="resultMeta">诊断完成</p>
+        <p id="resultMeta"></p>
+        <button id="newDiagnosisButton" class="outline"><svg class="icon" aria-hidden="true"><use href="#scan"/></svg>再诊断一张</button>
       </div>
-
-      <div class="result-workbench">
-        <div class="result-media">
-          <div class="media-toolbar">
-            <div class="segment" role="group" aria-label="诊断影像">
-              <button id="originalTab" type="button" aria-pressed="true">原始图像</button>
-              <button id="gradcamTab" type="button" aria-pressed="false">AI 关注区域</button>
-            </div>
-            <p id="imageDimensions"></p>
-          </div>
-          <div class="result-image-stage">
-            <img id="resultImage" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="">
-            <span class="media-legend" id="mediaLegend">暖色区域表示模型更关注的位置</span>
-          </div>
+      <div class="report">
+        <div class="summary">
+          <strong id="resultState"></strong>
+          <h1 id="resultTitle" tabindex="-1"></h1>
+          <p class="score"><b id="scoreValue"></b> 模型评分，不代表实际患病概率</p>
+          <p id="resultDescription"></p>
+          <div id="qualityNotice"><strong>照片质量提示</strong><ul id="qualityList"></ul></div>
         </div>
-
-        <div class="diagnosis-panel">
-          <div class="diagnosis-summary">
-            <span class="result-state" id="resultState"></span>
-            <h2 id="resultTitle" tabindex="-1"></h2>
-            <div class="score-line">
-              <span class="score-value" id="scoreValue"></span>
-              <span class="score-label">模型评分，不代表诊断保证</span>
+        <div class="media">
+          <div class="stage">
+            <div id="frame">
+              <img id="baseImage" alt="">
+              <img id="resultImage" alt="">
+              <div id="split" hidden>
+                <span></span>
+                <input id="comparison" aria-label="左侧原图占比" type="range" min="0" max="100" value="50">
+              </div>
             </div>
-            <p class="result-description" id="resultDescription"></p>
           </div>
-          <div class="action-block">
-            <h3 id="actionTitle">建议先做</h3>
-            <p id="actionCopy"></p>
+          <div class="segment" role="group" aria-label="诊断影像">
+            <button id="originalTab" aria-pressed="true">原图</button>
+            <button id="gradcamTab" aria-pressed="false">关注区域</button>
+            <button id="compareTab" aria-pressed="false">滑动对比</button>
           </div>
-          <div class="prevention-block">
-            <h3>田间管理</h3>
-            <p id="preventionCopy"></p>
-          </div>
-          <div class="panel-actions">
-            <button class="button button-primary" id="newDiagnosisButton" type="button">再诊断一张</button>
-          </div>
+          <p id="mediaLegend" class="note"></p>
+        </div>
+        <div class="advice">
+          <h2 id="actionTitle"></h2>
+          <p id="actionCopy"></p>
+          <h3 id="preventionTitle">日常预防</h3>
+          <p id="preventionCopy"></p>
         </div>
       </div>
-
-      <div class="quality-notice" id="qualityNotice" role="status">
-        <strong>这张照片可能影响判断</strong>
-        <ul id="qualityList"></ul>
-      </div>
-
       <div class="evidence">
-        <h2 class="evidence-heading">专业证据与依据</h2>
-        <div class="evidence-grid">
-          <div>
-            <details open>
-              <summary>病原与模型信息</summary>
-              <div class="detail-content">
-                <dl class="fact-grid">
-                  <div><dt>模型类别</dt><dd id="className"></dd></div>
-                  <div><dt>病原</dt><dd id="pathogen"></dd></div>
-                  <div><dt>风险等级</dt><dd id="urgency"></dd></div>
-                  <div><dt>模型</dt><dd id="modelInfo"></dd></div>
-                </dl>
-              </div>
-            </details>
-            <details>
-              <summary>防治依据与使用边界</summary>
-              <div class="detail-content">
-                <p class="source-copy" id="sourceCopy"></p>
-                <p class="disclaimer-copy" id="disclaimerCopy"></p>
-              </div>
-            </details>
-          </div>
-          <details open>
-            <summary>全部类别评分</summary>
-            <div class="detail-content">
-              <ol class="probability-list" id="probabilityList"></ol>
-            </div>
-          </details>
-        </div>
+        <section>
+          <h2>六类模型评分</h2>
+          <ol id="probabilityList"></ol>
+        </section>
+        <section>
+          <h2>识别依据</h2>
+          <dl>
+            <dt>模型类别</dt><dd id="className"></dd>
+            <dt>相关病原</dt><dd id="pathogen"></dd>
+            <dt>一般防控优先级</dt><dd id="urgency"></dd>
+            <dt>原图尺寸</dt><dd id="imageDimensions"></dd>
+            <dt>模型</dt><dd id="modelInfo"></dd>
+          </dl>
+          <p class="note">模型以 320 × 320 像素分别分析原图、水平翻转、垂直翻转及旋转图，取四次评分的平均值。</p>
+          <p class="note" id="sourceCopy"></p>
+        </section>
       </div>
+      <p id="disclaimerCopy"></p>
     </section>
-
-    <footer class="app-footer">
-      AI 辅助筛查不能替代现场诊断。用药前请核对当地登记、标签要求和作物生育期。
-    </footer>
+    <noscript>请打开 JavaScript 以使用本机识别功能。</noscript>
   </main>
-
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <h2 id="guideTitle">怎样拍清楚一片麦叶？</h2>
+    <ol class="tips">
+      <li><b>选一片有代表性的叶片</b>让叶片占据画面主体，尽量避开其他叶片和手指。不要只拍麦穗或整片麦田。</li>
+      <li><b>在自然光下对焦</b>避开强光和阴影，轻点病斑附近。能看清叶脉和斑点时再按快门。</li>
+      <li><b>换一片叶子复核</b>如果结果不确定，换一片叶子重拍，结合周边植株的症状判断。</li>
+    </ol>
+    <p class="note">支持 JPG、PNG、WebP，最大 12 MB、2500 万像素，单边不超过 16384 像素。</p>
+  </dialog>
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">关于麦诊</h2>
+    <p>麦诊使用 V6 模型辅助筛查小麦叶锈病、条锈病、白粉病和叶枯病，也会给出健康小麦与非小麦的评分。</p>
+    <h3>照片留在本机</h3>
+    <p>点击「开始分析」后，浏览器首次加载约 49 MB 的模型和组件。照片、文件名和分析结果都不会上传。</p>
+    <h3>如何理解结果</h3>
+    <p>模型评分低于 60% 时建议重拍。离线测试中，模型正确分类了 124 张小麦图片中的 109 张。这不代表田间准确率，请结合现场症状和当地植保意见判断。</p>
+  </dialog>
+  <dialog id="specimen" aria-labelledby="specimenTitle">
+    <div class="detail-head"><div class="sample"></div><div><h2 id="specimenTitle"></h2><i id="latin"></i></div></div>
+    <p id="sign"></p><h3>日常预防</h3><p id="care"></p>
+    <p class="note">图示仅用于说明典型外观，不能代替田间诊断。</p>
+    <div class="alternatives"><button id="prev">上一种</button><button id="next">下一种<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></div>
+  </dialog>
+  <template id="close"><button class="close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></template>
 </body>
 </html>

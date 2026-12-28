@@ -13,3 +13,7 @@
 !/vendor/ort-wasm-simd-threaded.wasm
 !/vendor/ORT-LICENSE.txt
 !/vendor/ThirdPartyNotices.txt
+!/field.css
+!/wheat.webp
+!/details.webp
+!/field.js
