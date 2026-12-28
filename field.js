@@ -62,10 +62,12 @@ const lens = byId("lens");
 const glass = lens.querySelector(".glass");
 const zoom = byId("zoom");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const follow = matchMedia("(min-width:801px) and (any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference)");
 let drawLens;
-let x, y, magnification = 2, drag, frame;
+let x, y, magnification = 2, drag, frame, target, lastTime;
+let cx, cy;
 const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
-function paint() {
+function paint(now) {
   frame = null;
   const r = scope.getBoundingClientRect(), f = field.getBoundingClientRect();
   if (!r.width || !r.height) return;
@@ -76,14 +78,30 @@ function paint() {
   const left = (f.width - w) * parseFloat(position.backgroundPositionX) / 100;
   const top = (f.height - h) * parseFloat(position.backgroundPositionY) / 100;
   const start = f.left + left + w * (f.left ? .545 : .53) - r.left;
-  const cx = clamp(x == null ? start : x * r.width, radius + 2, r.width - radius - 14);
-  const cy = clamp(y == null ? r.height * .46 : y * r.height, radius + 2, r.height - radius - 24);
+  const limitX = value => clamp(value, radius + 2, r.width - radius - 14);
+  const limitY = value => clamp(value, radius + 2, r.height - radius - (follow.matches ? 62 : 24));
+  cx = limitX(x == null ? start : x * r.width);
+  cy = limitY(y == null ? r.height * .46 : y * r.height);
+  if (target) {
+    const dx = limitX(target.x - r.left) - cx;
+    const dy = limitY(target.y - r.top) - cy;
+    // Ease only the mouse path. Keep the optical sample locked to the visible center.
+    const settled = Math.hypot(dx, dy) < .5;
+    const step = settled ? 1 : 1 - Math.exp(-Math.max(1, now - lastTime) / 34);
+    lastTime = now;
+    cx += dx * step;
+    cy += dy * step;
+    x = cx / r.width;
+    y = cy / r.height;
+    if (settled) target = null;
+    else schedule();
+  }
   const sx = r.left + cx - f.left - left;
   const sy = r.top + cy - f.top - top;
   const size = scale => w * scale + "px " + h * scale + "px";
   const offset = scale => (radius - sx * scale) + "px " + (radius - sy * scale) + "px";
-  lens.style.left = cx + "px";
-  lens.style.top = cy + "px";
+  scope.style.setProperty("--cx", cx + "px");
+  scope.style.setProperty("--cy", cy + "px");
   glass.style.backgroundSize = size(magnification);
   glass.style.backgroundPosition = offset(magnification);
   const edge = 1 + (magnification - 1) * .55;
@@ -99,8 +117,28 @@ function schedule() {
 }
 const observer = new ResizeObserver(schedule);
 [field,scope,lens].forEach(el => observer.observe(el));
+function updateMode() {
+  target = null;
+  scope.classList.toggle("following", follow.matches);
+  scope.querySelector(".drag-caption span").textContent = follow.matches ? "移动鼠标放大" : "拖动放大镜";
+  schedule();
+}
+follow.addEventListener("change", updateMode);
+updateMode();
+scope.onpointermove = e => {
+  if (!follow.matches || e.pointerType !== "mouse" || drag || e.buttons) return;
+  if (e.target.closest(".lens-controls")) {
+    target = null;
+    return;
+  }
+  if (!target) lastTime = performance.now() - 16;
+  target = {x:e.clientX, y:e.clientY};
+  schedule();
+};
+scope.onpointerleave = () => { target = null; };
 lens.onpointerdown = e => {
-  if (e.target === zoom || e.button !== 0 || !e.isPrimary) return;
+  if (e.button !== 0 || !e.isPrimary) return;
+  target = null;
   const box = lens.getBoundingClientRect();
   drag = {dx:e.clientX - box.left - box.width/2, dy:e.clientY - box.top - box.height/2};
   lens.setPointerCapture(e.pointerId);
@@ -124,11 +162,11 @@ zoom.onkeydown = e => {
   const delta = {ArrowUp:[0,-18], ArrowDown:[0,18], ArrowLeft:[-18,0], ArrowRight:[18,0]}[e.key];
   if (!delta) return;
   e.preventDefault();
-  x = (lens.offsetLeft + delta[0]) / scope.clientWidth;
-  y = (lens.offsetTop + delta[1]) / scope.clientHeight;
+  target = null;
+  x = (cx + delta[0]) / scope.clientWidth;
+  y = (cy + delta[1]) / scope.clientHeight;
   schedule();
 };
-paint();
 
 // Optical layer only. It samples the public field photo, never a selected file.
 // The CSS lens underneath remains usable without WebGL or on context loss.

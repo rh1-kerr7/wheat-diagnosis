@@ -76,14 +76,20 @@ nav button,#serviceState { font-size:15px }
   content:"松开以预览照片"; display:grid; place-items:center; font-size:32px; position:absolute; inset:var(--bar) 3% 4%;
   border:2px dashed var(--lime); background:#0c3323ed; z-index:2; pointer-events:none;
 }
-.scope { position:absolute; inset:var(--bar) 0 70px 51% }
-.lens {
+.scope {
+  position:absolute; inset:var(--bar) 0 70px 51%;
   --diam:clamp(220px,min(22vw,36svh),350px);
-  position:absolute; left:46%; top:49%; width:var(--diam); aspect-ratio:1; transform:translate(-50%,-50%);
+}
+.lens,.lens-controls {
+  position:absolute; left:0; top:0; width:var(--diam); aspect-ratio:1;
+  transform:translate(var(--cx),var(--cy)) translate(-50%,-50%);
+}
+.lens {
   touch-action:none; cursor:grab; user-select:none; border-radius:50%; color:#fff;
   box-shadow:0 18px 50px #001d164d; background:#183e29;
 }
 .lens:active { cursor:grabbing }
+.lens-controls { pointer-events:none }
 .drag-caption {
   position:absolute; top:calc(100% + 12px); left:50%; transform:translateX(-50%);
   display:flex; align-items:center; gap:6px; white-space:nowrap; font-size:13px; color:white;
@@ -124,8 +130,15 @@ nav button,#serviceState { font-size:15px }
 .dial circle { display:none }
 #zoom {
   background:var(--lime); color:var(--ink); font:650 16px/1 system-ui,sans-serif; min-width:68px;
-  position:absolute; right:1%; bottom:5%; border-radius:24px; cursor:zoom-in;
+  position:absolute; right:1%; bottom:5%; border-radius:24px; cursor:zoom-in; pointer-events:auto;
 }
+.following,.following .lens { cursor:crosshair }
+.following .lens-controls {
+  inset:auto 0 6px; transform:none; width:fit-content; aspect-ratio:auto; margin:auto;
+  display:flex; align-items:center; gap:8px; pointer-events:auto; user-select:none; cursor:default;
+}
+.following .drag-caption,.following #zoom { position:static; transform:none }
+.following .drag-caption { padding:10px 16px; border-radius:24px; min-height:44px }
 .atlas { display:grid; grid-template-columns:1fr 5.5fr; gap:1vw; align-items:center; min-height:134px; padding:16px 2.2vw; border-radius:36px }
 .atlas p,.specimens small,.note,#fileMeta,#resultMeta { color:var(--muted); font-size:14px }
 .atlas p { margin-top:6px }
@@ -297,7 +310,7 @@ dialog h2 { padding-right:30px; margin-bottom:16px }
   .hero-base { font-size:13px; display:grid; gap:4px; padding-block:14px 18px }
   .scope { inset:var(--bar) 0 48% }
   .drag-caption { top:calc(100% + 9px) }
-  .lens { --diam:clamp(126px,21svh,190px); left:64%; top:46% }
+  .scope { --diam:clamp(126px,21svh,190px) }
   #zoom { font-size:14px; min-width:56px; bottom:0; right:-9% }
   .specimens { grid-template-columns:1fr 1fr; gap:18px 10px }
   .specimens button { padding:0; gap:10px }
