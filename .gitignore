@@ -1,0 +1,15 @@
+*
+!/.gitignore
+!/.nojekyll
+!/README.md
+!/app.js
+!/inference.js
+!/index.html
+!/diseases.js
+!/wheat-v6.onnx
+!/vendor/
+/vendor/*
+!/vendor/ort.wasm.bundle.min.mjs
+!/vendor/ort-wasm-simd-threaded.wasm
+!/vendor/ORT-LICENSE.txt
+!/vendor/ThirdPartyNotices.txt
