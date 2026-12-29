@@ -61,15 +61,25 @@
             <div class="scope" id="scope" role="group" aria-label="麦田放大镜">
               <div class="lens" id="lens">
                 <div class="glass"></div>
+                <div class="spot-window" aria-hidden="true"><div class="spot-detail"></div></div>
                 <svg aria-hidden="true" viewBox="0 0 200 200" class="dial">
                   <circle cx="100" cy="100" r="89" stroke-dasharray=".1 5.492"/>
                   <path d="M100 6v10m0 168v10M6 100h10m168 0h10M93 100h14m-7-7v14"/>
                 </svg>
               </div>
+              <svg id="glint" aria-hidden="true" viewBox="0 0 32 32">
+                <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-opacity=".7"/>
+                <path fill="currentColor" d="M16 4C17 13 19 15 27 16C19 17 17 19 16 28C15 19 13 17 5 16C13 15 15 13 16 4Z"/>
+              </svg>
               <div class="lens-controls">
                 <span class="drag-caption" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M2 12h20m-3-3 3 3-3 3M5 9l-3 3 3 3M12 2v20m-3-3 3 3 3-3M9 5l3-3 3 3"/></svg><span>拖动放大镜</span></span>
-                <button id="zoom" aria-label="切换放大倍数，方向键移动放大镜">2.0×</button>
+                <button id="zoom" aria-label="切换放大倍数，方向键移动放大镜" aria-describedby="searchHint">2.0×</button>
+                <button id="discovery" class="drag-caption" aria-haspopup="dialog" hidden>
+                  <span class="sample" aria-hidden="true"></span><span id="foundName"></span>
+                  <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+                </button>
               </div>
+              <span id="searchHint" role="status" class="lens-status"></span>
             </div>
             <div class="hero-base">
               <span><svg class="icon" aria-hidden="true"><use href="#shield"/></svg>照片仅在本机分析，不上传</span>

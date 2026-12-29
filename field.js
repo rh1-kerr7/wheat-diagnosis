@@ -67,6 +67,49 @@ let drawLens;
 let x, y, magnification = 2, drag, frame, target, lastTime;
 let cx, cy;
 const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
+
+// A single illustration per visit, separate from uploaded photos and V6 predictions.
+const surprise = Math.floor(Math.random() * specimens.length);
+const [spotKey, symptom] = specimens[surprise];
+const spotName = diseases[spotKey].zh;
+const spotAcross = .65 + Math.random() * .28;
+const spotDown = Math.random() - .5;
+const caption = scope.querySelector(".drag-caption");
+const discovery = byId("discovery");
+const hint = byId("searchHint");
+scope.style.setProperty("--position", surprise * 100 / (specimens.length - 1) + "%");
+discovery.onclick = () => {
+  describe(surprise);
+  byId("specimen").showModal();
+};
+function inspectSpot(startX, startY, limitX, limitY, radius) {
+  // Pick the farther side of the reachable area even when the photo is cropped.
+  const left = limitX(0), right = limitX(Infinity);
+  const side = startX - left > right - startX ? left : right;
+  const px = startX + (side - startX) * spotAcross;
+  // A straight horizontal sweep also works with a keyboard or on a tall screen.
+  const py = limitY(startY + spotDown * Math.min(radius * .8, Math.abs(px - startX)));
+  const dx = px - cx, dy = py - cy;
+  scope.style.setProperty("--spot-x", px + "px");
+  scope.style.setProperty("--spot-y", py + "px");
+  const reach = Math.min(radius * .57, Math.hypot(px - startX, py - startY) * .8);
+  const hit = x != null && Math.hypot(dx,dy) <= reach;
+  scope.classList.toggle("on-spot", hit);
+  if (discovery.hidden) {
+    const clue = "用方向键向" + (side === left ? "左" : "右") + "移动镜片，寻找光点处的病斑示例。";
+    if (hint.textContent !== clue) hint.textContent = clue;
+  }
+  scope.style.setProperty("--dx", dx + "px");
+  scope.style.setProperty("--dy", dy + "px");
+  scope.style.setProperty("--power", magnification / 2);
+  if (!hit || !discovery.hidden) return;
+  byId("foundName").textContent = spotName + "示例";
+  discovery.setAttribute("aria-label", spotName + "示例，" + symptom + "，查看病害详情");
+  caption.hidden = true;
+  discovery.hidden = false;
+  hint.textContent = "找到" + spotName + "示例：" + symptom + "。按 Tab 查看详情。";
+}
+
 function paint(now) {
   frame = null;
   const r = scope.getBoundingClientRect(), f = field.getBoundingClientRect();
@@ -79,7 +122,7 @@ function paint(now) {
   const top = (f.height - h) * parseFloat(position.backgroundPositionY) / 100;
   const start = f.left + left + w * (f.left ? .545 : .53) - r.left;
   const limitX = value => clamp(value, radius + 2, r.width - radius - 14);
-  const limitY = value => clamp(value, radius + 2, r.height - radius - (follow.matches ? 62 : 24));
+  const limitY = value => clamp(value, radius + 2, r.height - radius - (follow.matches ? 62 : 50));
   cx = limitX(x == null ? start : x * r.width);
   cy = limitY(y == null ? r.height * .46 : y * r.height);
   if (target) {
@@ -96,6 +139,7 @@ function paint(now) {
     if (settled) target = null;
     else schedule();
   }
+  inspectSpot(limitX(start), limitY(r.height * .46), limitX, limitY, radius);
   const sx = r.left + cx - f.left - left;
   const sy = r.top + cy - f.top - top;
   const size = scale => w * scale + "px " + h * scale + "px";
@@ -120,7 +164,7 @@ const observer = new ResizeObserver(schedule);
 function updateMode() {
   target = null;
   scope.classList.toggle("following", follow.matches);
-  scope.querySelector(".drag-caption span").textContent = follow.matches ? "移动鼠标放大" : "拖动放大镜";
+  caption.querySelector("span").textContent = follow.matches ? "移动鼠标找光点" : "拖动镜片找光点";
   schedule();
 }
 follow.addEventListener("change", updateMode);
@@ -163,8 +207,10 @@ zoom.onkeydown = e => {
   if (!delta) return;
   e.preventDefault();
   target = null;
-  x = (cx + delta[0]) / scope.clientWidth;
-  y = (cy + delta[1]) / scope.clientHeight;
+  cx += delta[0];
+  cy += delta[1];
+  x = cx / scope.clientWidth;
+  y = cy / scope.clientHeight;
   schedule();
 };
 

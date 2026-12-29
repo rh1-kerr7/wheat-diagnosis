@@ -139,6 +139,43 @@ nav button,#serviceState { font-size:15px }
 }
 .following .drag-caption,.following #zoom { position:static; transform:none }
 .following .drag-caption { padding:10px 16px; border-radius:24px; min-height:44px }
+.lens-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+#glint {
+  position:absolute; left:0; top:0; width:30px; height:30px; pointer-events:none;
+  color:#f4ffbb; filter:drop-shadow(0 2px 3px #082313);
+  transform:translate(var(--spot-x),var(--spot-y)) translate(-50%,-50%);
+}
+.spot-window {
+  position:absolute; inset:6%; border-radius:50%; overflow:hidden; pointer-events:none;
+  mask-image:radial-gradient(closest-side,black 70%,transparent);
+}
+.spot-detail {
+  position:absolute; left:50%; top:50%; width:86%; aspect-ratio:1; opacity:0;
+  background:url(./details.webp) var(--position) center / 400% 100%;
+  transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(var(--power));
+  mask-image:radial-gradient(closest-side,black 43%,transparent);
+}
+.on-spot .spot-detail { opacity:1 }
+.on-spot #glint { opacity:0 }
+.following .drag-caption { width:160px; justify-content:center }
+#discovery {
+  order:-1; background:#092f23eb; pointer-events:auto; color:var(--lime);
+  gap:5px; padding:5px 9px; font-size:14px; border-radius:24px;
+}
+#discovery .sample { width:30px; height:30px }
+#discovery .icon { width:16px; height:16px }
+#discovery:hover { background:#184b35 }
+.scope:not(.following) .drag-caption {
+  width:136px; padding-inline:6px; gap:3px; font-size:13px; min-height:44px;
+  justify-content:center; transform:translateX(-50%); top:calc(100% + 4px);
+}
+.scope:not(.following) #discovery .sample { width:24px; height:24px }
+.drag-caption[hidden] { display:none }
+@media (prefers-reduced-motion:no-preference) {
+  .spot-detail,#glint { transition:opacity .16s var(--ease) }
+  @keyframes identify { from { opacity:.45; transform:scale(.8) } }
+  #discovery:not([hidden]) .sample { animation:identify .16s var(--ease) }
+}
 .atlas { display:grid; grid-template-columns:1fr 5.5fr; gap:1vw; align-items:center; min-height:134px; padding:16px 2.2vw; border-radius:36px }
 .atlas p,.specimens small,.note,#fileMeta,#resultMeta { color:var(--muted); font-size:14px }
 .atlas p { margin-top:6px }
@@ -299,7 +336,7 @@ dialog h2 { padding-right:30px; margin-bottom:16px }
   .brand svg { height:32px }
   nav button { font-size:14px }
   #serviceState { display:none }
-  .hero { min-height:clamp(545px,80svh,720px); flex-direction:column; justify-content:end; align-items:start; padding:0 0 92px }
+  .hero { min-height:clamp(545px,80svh,720px); flex-direction:column; justify-content:end; align-items:start; padding:var(--bar) 0 92px }
   .field { background-position:48% 28% }
   #dropField:before { background:linear-gradient(0deg,#07261db5 0%,#021f16b8 31%,#03251bab 51%,#082b1514 74%,#032215bf 100%) }
   .hero-copy { width:100% }
@@ -308,9 +345,10 @@ dialog h2 { padding-right:30px; margin-bottom:16px }
   .actions { margin-top:24px; gap:12px }
   .actions button { font-size:16px; flex:1; padding:0 5px; min-height:54px }
   .hero-base { font-size:13px; display:grid; gap:4px; padding-block:14px 18px }
-  .scope { inset:var(--bar) 0 48% }
-  .drag-caption { top:calc(100% + 9px) }
-  .scope { --diam:clamp(126px,21svh,190px) }
+  .scope {
+    --diam:clamp(126px,21svh,190px); position:relative; inset:auto; width:100%;
+    order:-1; flex:1 0 calc(var(--diam) + 56px); margin-bottom:16px;
+  }
   #zoom { font-size:14px; min-width:56px; bottom:0; right:-9% }
   .specimens { grid-template-columns:1fr 1fr; gap:18px 10px }
   .specimens button { padding:0; gap:10px }
